@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketPulse — Multi-Source Market & Forecasting Terminal (INR / IST)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131722;
+      --panel-2: #1a1f2e;
+      --border: #262c3e;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #00c896;
+      --red: #ff4d6d;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    #auth-screen {
+      display: flex; align-items: center; justify-content: center; min-height: 100vh;
+      background: radial-gradient(circle at top right, #16223d, #0b0e14 60%);
+    }
+    .auth-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 32px; width: 390px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.25rem; }
+    .brand-badge { background: linear-gradient(135deg, #3b82f6, #00c896); color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 0.9rem; }
+    .auth-tabs { display: flex; gap: 8px; margin: 20px 0 16px; }
+    .auth-tabs button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer; }
+    .auth-tabs button.active { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+    input, select {
+      width: 100%; padding: 10px 12px; margin: 6px 0 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f131d; color: var(--text);
+    }
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 8px; cursor: pointer;
+      font-weight: 600; font-size: 0.95rem; transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-buy { background: var(--green); color: #042118; }
+    .btn-sell { background: var(--red); color: #fff; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 12px; text-align: center; }
+
+    #app-screen { display: none; flex-direction: column; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 20px; gap: 10px; flex-wrap: wrap;
+    }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-btn {
+      background: transparent; border: none; color: var(--muted); padding: 8px 12px;
+      border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 0.88rem;
+    }
+    .nav-btn.active, .nav-btn:hover { background: var(--panel-2); color: var(--text); }
+
+    .ist-clock {
+      background: var(--panel-2); border: 1px solid var(--border); padding: 5px 10px;
+      border-radius: 6px; font-size: 0.78rem; color: var(--green); font-weight: 600; white-space: nowrap;
+    }
+
+    .avatar-sm {
+      width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+      border: 2px solid var(--blue); cursor: pointer; background: var(--panel-2);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.8rem; color: var(--text); overflow: hidden;
+    }
+    .avatar-lg {
+      width: 68px; height: 68px; border-radius: 50%; object-fit: cover;
+      border: 2px solid var(--blue); background: var(--panel-2);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 1.4rem; color: var(--text); overflow: hidden; flex-shrink: 0;
+    }
+    .avatar-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+    .avatar-btn {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.75rem;
+    }
+    .avatar-btn:hover { border-color: var(--blue); }
+
+    .export-btn {
+      padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); cursor: pointer;
+      font-size: 0.8rem; font-weight: 600; white-space: nowrap; transition: border-color 0.2s, background 0.2s;
+    }
+    .export-btn:hover { border-color: var(--blue); background: rgba(59,130,246,0.14); }
+
+    .ticker-bar {
+      display: flex; gap: 24px; padding: 8px 20px; background: #0e121b;
+      border-bottom: 1px solid var(--border); overflow-x: auto; font-size: 0.85rem;
+    }
+    .ticker-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+
+    .workspace {
+      display: grid; grid-template-columns: 260px 1fr; flex: 1; overflow: hidden;
+    }
+    .sidebar { background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px; }
+    .watch-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; border-radius: 8px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .watch-item:hover, .watch-item.active { background: var(--panel-2); }
+    .center-pane { overflow-y: auto; padding: 18px 22px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-value { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+
+    .trade-grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+    .qty-chips { display: flex; gap: 6px; margin: -6px 0 14px; }
+    .qty-chip {
+      flex: 1; padding: 6px 0; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .qty-chip:hover { border-color: var(--blue); color: var(--text); }
+    .order-summary-strip {
+      background: #0f131d; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.86rem;
+    }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; }
+
+    .tf-bar { display: flex; gap: 6px; margin: 10px 0 14px; }
+    .tf-btn {
+      padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 0.8rem;
+    }
+    .tf-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .hidden { display: none !important; }
+    .pill { padding: 3px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+    .pill-buy { background: rgba(0,200,150,0.18); color: var(--green); }
+    .pill-sell { background: rgba(255,77,109,0.18); color: var(--red); }
+
+    #toast-container {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto; min-width: 300px; max-width: 380px;
+      background: var(--panel-2); border: 1px solid var(--border); border-left: 5px solid var(--blue);
+      border-radius: 10px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      color: var(--text); animation: toastSlideIn 0.25s ease-out;
+    }
+    .toast.toast-buy { border-left-color: var(--green); }
+    .toast.toast-sell { border-left-color: var(--red); }
+    .toast.toast-error { border-left-color: var(--amber); }
+    .toast-title { font-weight: 700; font-size: 0.92rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    .toast-body { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+    .order-feedback-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 0.8rem; line-height: 1.4; display: none; }
+    .order-feedback-box.buy { display: block; background: rgba(0, 200, 150, 0.14); border: 1px solid rgba(0, 200, 150, 0.45); color: var(--green); }
+    .order-feedback-box.sell { display: block; background: rgba(255, 77, 109, 0.14); border: 1px solid rgba(255, 77, 109, 0.45); color: var(--red); }
+    .order-feedback-box.error { display: block; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--amber); }
+    @keyframes toastSlideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .trade-grid { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="toast-container"></div>
+
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="brand"><span class="brand-badge">MP</span> MarketPulse Terminal</div>
+      <p style="color:var(--muted);font-size:0.85rem;margin-top:6px;">All Prices in INR (₹) · Timestamps in IST (UTC+5:30)</p>
+      <div class="auth-tabs">
+        <button id="tab-signin" class="active" onclick="switchAuthTab('signin')">Sign In</button>
+        <button id="tab-signup" onclick="switchAuthTab('signup')">Create Account</button>
+      </div>
+      <div id="field-name" class="hidden">
+        <label style="font-size:0.8rem;color:var(--muted);">Full Name</label>
+        <input id="auth-name" placeholder="e.g. Akubathini Karthik" />
+      </div>
+      <label style="font-size:0.8rem;color:var(--muted);">Username</label>
+      <input id="auth-user" placeholder="admin" />
+      <label style="font-size:0.8rem;color:var(--muted);">Password</label>
+      <input id="auth-pass" type="password" placeholder="••••••••" />
+      <button class="btn btn-primary" onclick="submitAuth()" id="auth-submit-btn">Sign In to Terminal</button>
+      <p id="auth-msg" class="hint"></p>
+      <p class="hint">Demo Admin: <b>admin</b> / <b>admin123</b></p>
+    </div>
+  </div>
+
+  <div id="app-screen">
+    <header class="topbar">
+      <div class="brand"><span class="brand-badge">MP</span> MarketPulse</div>
+      <nav class="nav-links">
+        <button class="nav-btn active" id="nav-terminal" onclick="showView('terminal', this)">📈 Terminal</button>
+        <button class="nav-btn" id="nav-trade" onclick="showView('trade', this)">🛒 Trade Desk</button>
+        <button class="nav-btn" id="nav-correlations" onclick="showView('correlations', this)">🔗 Correlations</button>
+        <button class="nav-btn" id="nav-orders" onclick="showView('orders', this)">💼 Orders & Alerts</button>
+        <button class="nav-btn" id="nav-profile" onclick="showView('profile', this)">👤 Profile</button>
+        <button class="nav-btn" id="nav-audit" onclick="showView('audit', this)">🛡️ Audit Logs</button>
+      </nav>
+      <div style="display:flex;align-items:center;gap:10px;font-size:0.85rem;">
+        <span class="ist-clock" id="ist-clock">-- IST</span>
+        <div id="nav-avatar" class="avatar-sm" title="Open Profile" onclick="showView('profile', document.getElementById('nav-profile'))">?</div>
+        <span id="user-badge" style="color:var(--muted);cursor:pointer;" onclick="showView('profile', document.getElementById('nav-profile'))"></span>
+        <button class="tf-btn" onclick="logout()">Sign Out</button>
+      </div>
+    </header>
+
+    <div class="ticker-bar" id="ticker-bar"></div>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;font-weight:700;letter-spacing:0.5px;">WATCHLIST (ALL PRICES IN INR ₹)</div>
+        <div id="watchlist"></div>
+      </aside>
+
+      <main class="center-pane">
+        <!-- TERMINAL VIEW -->
+        <section id="view-terminal">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h2 id="active-title">NIFTY50</h2>
+                <div style="font-size:1.6rem;font-weight:700;margin-top:4px;" id="active-price">--</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div id="active-change" style="font-weight:600;font-size:0.95rem;">--</div>
+                <button class="btn btn-buy" style="width:auto;padding:8px 16px;font-size:0.85rem;" onclick="openTradeDesk(activeSymbol, 'BUY')">Buy / Sell</button>
+              </div>
+            </div>
+            <div class="tf-bar">
+              <button class="tf-btn" onclick="changeTF(30, this)">1M</button>
+              <button class="tf-btn active" onclick="changeTF(90, this)">3M</button>
+              <button class="tf-btn" onclick="changeTF(180, this)">6M</button>
+              <button class="tf-btn" onclick="changeTF(365, this)">1Y</button>
+              <button class="tf-btn" onclick="changeTF(750, this)">ALL</button>
+            </div>
+            <div style="height:360px;"><canvas id="mainChart"></canvas></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:1rem;">Source Governance & Quality</h3>
+            <p id="source-note" style="color:var(--muted);font-size:0.88rem;"></p>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 style="font-size:1rem;">Latest Executive Brief</h3>
+              <button class="export-btn" onclick="downloadLatestBrief()">📥 Download Brief (.md)</button>
+            </div>
+            <pre id="brief-box" style="white-space:pre-wrap;color:var(--muted);font-size:0.82rem;line-height:1.5;max-height:220px;overflow-y:auto;">Loading brief...</pre>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:1rem;">Recent Statistical Outliers (|z| &gt; 3, INR)</h3>
+            <table>
+              <thead><tr><th>Indicator</th><th>Date (IST)</th><th>Raw (₹)</th><th>Cleaned (₹)</th></tr></thead>
+              <tbody id="outliers-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- DEDICATED PURCHASE & SELL DASHBOARD -->
+        <section id="view-trade" class="hidden">
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-label">Selected Instrument</div>
+              <div class="stat-value" id="td-stat-sym">NIFTY50</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Current Price (INR)</div>
+              <div class="stat-value" id="td-stat-price">--</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Your Holding Value</div>
+              <div class="stat-value" id="td-stat-pf">₹0.00</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Total Portfolio P&L</div>
+              <div class="stat-value" id="td-stat-pnl">₹0.00</div>
+            </div>
+          </div>
+
+          <div class="trade-grid">
+            <div>
+              <div class="card" style="background:var(--panel-2);">
+                <h3 style="margin-bottom:12px;font-size:1.05rem;">Purchase / Sell Order Ticket (INR)</h3>
+
+                <label style="font-size:0.78rem;color:var(--muted);">Instrument</label>
+                <select id="td-symbol-select" onchange="selectSymbol(this.value)"></select>
+
+                <div class="auth-tabs" style="margin:6px 0 14px;">
+                  <button id="side-buy" class="active" style="background:var(--green);color:#042118;border-color:var(--green);" onclick="setSide('BUY')">BUY</button>
+                  <button id="side-sell" onclick="setSide('SELL')">SELL</button>
+                </div>
+
+                <label style="font-size:0.78rem;color:var(--muted);">Quantity</label>
+                <input id="order-qty" type="number" value="1" min="1" oninput="updateOrderPreview()" />
+                <div class="qty-chips">
+                  <button class="qty-chip" onclick="setQty(1)">1</button>
+                  <button class="qty-chip" onclick="setQty(5)">5</button>
+                  <button class="qty-chip" onclick="setQty(10)">10</button>
+                  <button class="qty-chip" onclick="setQty(25)">25</button>
+                  <button class="qty-chip" onclick="setQty(50)">50</button>
+                </div>
+
+                <label style="font-size:0.78rem;color:var(--muted);">Market Price in INR (₹)</label>
+                <input id="order-price" type="number" readonly />
+
+                <div class="order-summary-strip">
+                  <div class="summary-row">
+                    <span style="color:var(--muted);">Currently Held</span>
+                    <b id="td-held-qty">0 units</b>
+                  </div>
+                  <div class="summary-row">
+                    <span style="color:var(--muted);">Estimated Order Value</span>
+                    <b id="td-est-total" style="font-size:1rem;">₹0.00</b>
+                  </div>
+                </div>
+
+                <button class="btn btn-buy" id="order-btn" onclick="submitOrder()">PLACE BUY ORDER</button>
+                <div id="order-feedback" class="order-feedback-box"></div>
+              </div>
+
+              <div class="card" style="background:var(--panel-2);">
+                <h3 style="margin-bottom:10px;font-size:0.95rem;">Set Price Alert (INR) · <span id="td-alert-sym">NIFTY50</span></h3>
+                <select id="alert-cond">
+                  <option value="ABOVE">Alert when ABOVE</option>
+                  <option value="BELOW">Alert when BELOW</option>
+                </select>
+                <input id="alert-price" type="number" placeholder="Target price in ₹" />
+                <button class="btn btn-primary" onclick="submitAlert()">Save Alert</button>
+                <p id="alert-msg" class="hint"></p>
+              </div>
+            </div>
+
+            <div>
+              <div class="card">
+                <h3 style="margin-bottom:12px;">Your Current Holdings (INR)</h3>
+                <table>
+                  <thead><tr><th>Instrument</th><th>Qty Held</th><th>Avg Buy (₹)</th><th>LTP (₹)</th><th>Holding Value (₹)</th><th>P&L (₹)</th></tr></thead>
+                  <tbody id="td-holdings-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="card">
+                <h3 style="margin-bottom:12px;">Recent Trades (IST)</h3>
+                <table>
+                  <thead><tr><th>Time (IST)</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price (₹)</th><th>Total (₹)</th></tr></thead>
+                  <tbody id="td-orders-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CORRELATIONS -->
+        <section id="view-correlations" class="hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+              <h3>Cross-Indicator Correlations (Lag = 0)</h3>
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input id="corr-search" placeholder="Search symbol (e.g. RELIANCE, NIFTY50)..." oninput="filterCorrelations()" style="width:260px;margin:0;padding:8px 12px;" />
+                <select id="corr-window" style="width:150px;margin:0;padding:8px 10px;" onchange="loadCorrelations(this.value)">
+                  <option value="90">90-Day Window</option>
+                  <option value="30">30-Day Window</option>
+                </select>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Pair</th><th>Pearson r</th><th>Signal</th></tr></thead>
+              <tbody id="corr-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ORDERS & ALERTS -->
+        <section id="view-orders" class="hidden">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Portfolio Holdings & Value (INR)</h3>
+            <div style="display:flex;gap:24px;margin-bottom:14px;font-size:0.9rem;flex-wrap:wrap;">
+              <div>Invested: <b id="pf-invested">₹0.00</b></div>
+              <div>Current Value (Qty × LTP): <b id="pf-current">₹0.00</b></div>
+              <div>Total P&L: <b id="pf-pnl">₹0.00</b></div>
+            </div>
+            <table>
+              <thead><tr><th>Instrument</th><th>Qty Held</th><th>Avg Buy (₹)</th><th>LTP (₹)</th><th>Holding Value (₹)</th><th>P&L (₹)</th></tr></thead>
+              <tbody id="portfolio-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Paper Trade Order Book (IST)</h3>
+              <button class="export-btn" onclick="exportOrdersCsv(latestOrdersList, 'marketpulse_order_book')">📥 Export CSV</button>
+            </div>
+            <table>
+              <thead><tr><th>Time (IST)</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price (₹)</th><th>Total Value (₹)</th></tr></thead>
+              <tbody id="orders-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Active Price Alerts (INR)</h3>
+            <table>
+              <thead><tr><th>Instrument</th><th>Condition</th><th>Target Price (₹)</th><th>Created (IST)</th></tr></thead>
+              <tbody id="alerts-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- PROFILE -->
+        <section id="view-profile" class="hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:14px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:14px;">
+                <div id="prof-avatar" class="avatar-lg">?</div>
+                <div>
+                  <h2 id="prof-name">--</h2>
+                  <p id="prof-meta" style="color:var(--muted);font-size:0.85rem;margin-top:2px;">--</p>
+                  <div class="avatar-actions">
+                    <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="uploadAvatar(event)" />
+                    <button class="avatar-btn" onclick="document.getElementById('avatar-file-input').click()">Upload Photo</button>
+                    <button class="avatar-btn" id="avatar-remove-btn" onclick="removeAvatar()" style="display:none;color:var(--red);">Remove</button>
+                  </div>
+                </div>
+              </div>
+              <span id="prof-role" class="pill pill-buy">ANALYST</span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-label">Current Holding Value</div>
+                <div class="stat-value" id="prof-holding-val">₹0.00</div>
+                <div style="font-size:0.72rem;color:var(--muted);" id="prof-holding-pnl">P&L: ₹0.00</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Total Bought</div>
+                <div class="stat-value up" id="prof-buy-val">₹0.00</div>
+                <div style="font-size:0.72rem;color:var(--muted);" id="prof-buy-cnt">0 orders</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Total Sold</div>
+                <div class="stat-value down" id="prof-sell-val">₹0.00</div>
+                <div style="font-size:0.72rem;color:var(--muted);" id="prof-sell-cnt">0 orders</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Total Orders / Alerts</div>
+                <div class="stat-value" id="prof-total-orders">0</div>
+                <div style="font-size:0.72rem;color:var(--muted);" id="prof-alerts">0 alerts</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px;">My Current Holdings (Price of Quantity Held in INR)</h3>
+            <table>
+              <thead><tr><th>Instrument</th><th>Qty Held</th><th>Avg Buy (₹)</th><th>LTP (₹)</th><th>Holding Value (₹)</th><th>P&L (₹)</th></tr></thead>
+              <tbody id="prof-holdings-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+              <h3>My Purchase & Sell History (IST / INR)</h3>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <input id="prof-search" placeholder="Search instrument..." oninput="filterProfileOrders()" style="width:190px;margin:0;padding:8px 12px;" />
+                <select id="prof-side-filter" style="width:125px;margin:0;padding:8px 10px;" onchange="filterProfileOrders()">
+                  <option value="ALL">All Sides</option>
+                  <option value="BUY">BUY Only</option>
+                  <option value="SELL">SELL Only</option>
+                </select>
+                <button class="export-btn" onclick="exportOrdersCsv(getFilteredProfileOrders(), 'marketpulse_my_trades')">📥 Export Trades (CSV)</button>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Date & Time (IST)</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price (₹)</th><th>Total Value (₹)</th></tr></thead>
+              <tbody id="prof-orders-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px;">My Account Activity History (IST)</h3>
+            <table>
+              <thead><tr><th>Timestamp (IST)</th><th>Action</th><th>Details</th></tr></thead>
+              <tbody id="prof-activity-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- AUDIT -->
+        <section id="view-audit" class="hidden">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Security & Pipeline Audit Logs (IST)</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <button class="btn btn-primary" style="width:auto;padding:8px 16px;" onclick="refreshPipeline()">🔄 Refresh Market Data Pipeline</button>
+              <span id="refresh-status" style="font-size:0.85rem;color:var(--muted);"></span>
+            </div>
+            <table>
+              <thead><tr><th>Timestamp (IST)</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+<script>
+  let currentUser = null;
+  let authMode = 'signin';
+  let summaryData = [];
+  let holdingsData = [];
+  let latestOrdersList = [];
+  let latestBriefFilename = 'executive_brief.md';
+  let latestBriefContent = '';
+  let activeSymbol = 'NIFTY50';
+  let activeDays = 90;
+  let orderSide = 'BUY';
+  let chartInstance = null;
+  let allCorrelations = [];
+  let profileOrders = [];
+
+  // Format numbers in Indian Rupee (INR ₹)
+  function fmtINR(val) {
+    const num = Number(val) || 0;
+    return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Convert any ISO/UTC timestamp string to IST (Asia/Kolkata, UTC+5:30)
+  function fmtIST(ts, dateOnly = false) {
+    if (!ts) return '--';
+    let s = String(ts).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T00:00:00Z';
+    else if (!s.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(s)) s += 'Z';
+    const d = new Date(s);
+    if (isNaN(d)) return ts;
+    if (dateOnly) {
+      return d.toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+    }
+    return d.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: true
+    }) + ' IST';
+  }
+
+  function updateIstClock() {
+    const el = document.getElementById('ist-clock');
+    if (!el) return;
+    el.textContent = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: true
+    }) + ' IST';
+  }
+  setInterval(updateIstClock, 1000);
+  updateIstClock();
+
+  function showToast(type, title, body) {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${body}</div>`;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.transition = 'opacity 0.3s, transform 0.3s';
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(30px)';
+      setTimeout(() => el.remove(), 320);
+    }, 4500);
+  }
+
+  function triggerDownload(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportOrdersCsv(orders, baseName) {
+    if (!orders || !orders.length) {
+      showToast('error', 'Nothing to Export', 'There are no trade records to download yet.');
+      return;
+    }
+    const headers = ['Timestamp_IST', 'Instrument', 'Side', 'Quantity', 'Price_INR', 'Total_Value_INR'];
+    const lines = [headers.join(',')];
+    orders.forEach(o => {
+      const total = (Number(o.quantity) * Number(o.price)).toFixed(2);
+      const row = [
+        `"${fmtIST(o.created_at_utc)}"`,
+        `"${String(o.indicator_id).replace(/"/g, '""')}"`,
+        o.side,
+        o.quantity,
+        o.price,
+        total
+      ];
+      lines.push(row.join(','));
+    });
+    const stamp = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    triggerDownload(lines.join('\n'), `${baseName}_${stamp}.csv`, 'text/csv;charset=utf-8;');
+    showToast('buy', '📥 CSV Exported', `Downloaded ${orders.length} trade record(s) in INR / IST.`);
+  }
+
+  function downloadLatestBrief() {
+    if (!latestBriefContent) {
+      showToast('error', 'No Brief Available', 'Run the pipeline refresh first to generate an executive brief.');
+      return;
+    }
+    triggerDownload(latestBriefContent, latestBriefFilename, 'text/markdown;charset=utf-8;');
+    showToast('buy', '📥 Brief Downloaded', `Saved as <b>${latestBriefFilename}</b>.`);
+  }
+
+  function getInitials(name) {
+    const parts = (name || '?').trim().split(/\s+/);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+  }
+
+  function applyAvatarUI(avatarData, fullName) {
+    const initials = getInitials(fullName);
+    const navAv = document.getElementById('nav-avatar');
+    const profAv = document.getElementById('prof-avatar');
+    const remBtn = document.getElementById('avatar-remove-btn');
+
+    if (avatarData) {
+      navAv.innerHTML = `<img src="${avatarData}" alt="Profile" style="width:100%;height:100%;object-fit:cover;" />`;
+      profAv.innerHTML = `<img src="${avatarData}" alt="Profile" style="width:100%;height:100%;object-fit:cover;" />`;
+      remBtn.style.display = 'inline-block';
+    } else {
+      navAv.textContent = initials;
+      profAv.textContent = initials;
+      remBtn.style.display = 'none';
+    }
+  }
+
+  function uploadAvatar(event) {
+    const file = event.target.files?.[0];
+    if (!file || !currentUser) return;
+    if (file.size > 1_500_000) {
+      showToast('error', 'Image Too Large', 'Please choose an image smaller than 1.5 MB.');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const dataUrl = e.target.result;
+      const res = await fetch(`/api/profile/${encodeURIComponent(currentUser.username)}/avatar`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ avatar_data: dataUrl })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        currentUser.avatar_data = data.avatar_data;
+        applyAvatarUI(data.avatar_data, currentUser.full_name);
+        showToast('buy', 'Profile Photo Updated', 'Your new profile photo is saved.');
+      } else {
+        showToast('error', 'Upload Failed', data.detail || 'Could not save photo.');
+      }
+      event.target.value = '';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function removeAvatar() {
+    if (!currentUser) return;
+    const res = await fetch(`/api/profile/${encodeURIComponent(currentUser.username)}/avatar`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ avatar_data: null })
+    });
+    if (res.ok) {
+      currentUser.avatar_data = null;
+      applyAvatarUI(null, currentUser.full_name);
+      showToast('buy', 'Photo Removed', 'Reverted to initials avatar.');
+    }
+  }
+
+  function switchAuthTab(mode) {
+    authMode = mode;
+    document.getElementById('tab-signin').classList.toggle('active', mode === 'signin');
+    document.getElementById('tab-signup').classList.toggle('active', mode === 'signup');
+    document.getElementById('field-name').classList.toggle('hidden', mode === 'signin');
+    document.getElementById('auth-submit-btn').textContent = mode === 'signin' ? 'Sign In to Terminal' : 'Create Analyst Account';
+    document.getElementById('auth-msg').textContent = '';
+  }
+
+  async function submitAuth() {
+    const username = document.getElementById('auth-user').value.trim();
+    const password = document.getElementById('auth-pass').value.trim();
+    const full_name = document.getElementById('auth-name').value.trim();
+    const url = authMode === 'signin' ? '/api/login' : '/api/register';
+    const res = await fetch(url, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username, password, full_name})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById('auth-msg').innerHTML = `<span class="down">${data.detail || 'Error'}</span>`;
+      return;
+    }
+    if (authMode === 'signup') {
+      document.getElementById('auth-msg').innerHTML = `<span class="up">${data.message}</span>`;
+      switchAuthTab('signin');
+      return;
+    }
+    currentUser = data;
+    document.getElementById('auth-msg').textContent = '';
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'flex';
+    document.getElementById('user-badge').textContent = `${data.full_name} (${data.role.toUpperCase()})`;
+    applyAvatarUI(data.avatar_data, data.full_name);
+    document.getElementById('nav-audit').classList.toggle('hidden', data.role !== 'admin');
+    await loadMarket();
+    await loadBriefAndOutliers();
+    await loadOrdersAndAlerts();
+    await loadProfile();
+    await loadCorrelations(90);
+    pollLiveTicker();
+  }
+
+  function logout() {
+    currentUser = null;
+    document.getElementById('auth-pass').value = '';
+    document.getElementById('auth-msg').textContent = '';
+    switchAuthTab('signin');
+    document.getElementById('order-feedback').className = 'order-feedback-box';
+    document.getElementById('app-screen').style.display = 'none';
+    document.getElementById('auth-screen').style.display = 'flex';
+  }
+
+  function showView(name, btn) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    ['terminal', 'trade', 'correlations', 'orders', 'profile', 'audit'].forEach(v => {
+      document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
+    });
+    if (name === 'trade' || name === 'orders') loadOrdersAndAlerts();
+    if (name === 'profile') loadProfile();
+    if (name === 'audit') loadAudit();
+  }
+
+  function openTradeDesk(sym, side) {
+    if (sym) selectSymbol(sym);
+    if (side) setSide(side);
+    showView('trade', document.getElementById('nav-trade'));
+  }
+
+  async function loadMarket() {
+    const res = await fetch('/api/market/summary');
+    summaryData = await res.json();
+    const ticker = document.getElementById('ticker-bar');
+    const wl = document.getElementById('watchlist');
+    const tdSelect = document.getElementById('td-symbol-select');
+    ticker.innerHTML = ''; wl.innerHTML = ''; tdSelect.innerHTML = '';
+
+    summaryData.forEach(item => {
+      const cls = item.day_change_pct >= 0 ? 'up' : 'down';
+      const sign = item.day_change_pct >= 0 ? '+' : '';
+      ticker.innerHTML += `<div class="ticker-item" onclick="selectSymbol('${item.indicator_id}')">
+        <b>${item.indicator_id}</b> <span>${fmtINR(item.latest)}</span>
+        <span class="${cls}">${sign}${item.day_change_pct}%</span>
+      </div>`;
+      wl.innerHTML += `<div class="watch-item ${item.indicator_id === activeSymbol ? 'active' : ''}" onclick="selectSymbol('${item.indicator_id}')">
+        <div><div style="font-weight:600;font-size:0.9rem;">${item.indicator_id}</div>
+        <div style="font-size:0.72rem;color:var(--muted);">${item.unit}</div></div>
+        <div style="text-align:right;"><div style="font-weight:600;">${fmtINR(item.latest)}</div>
+        <div class="${cls}" style="font-size:0.75rem;">${sign}${item.day_change_pct}%</div></div>
+      </div>`;
+      tdSelect.innerHTML += `<option value="${item.indicator_id}">${item.indicator_id} — ${item.name} (${fmtINR(item.latest)})</option>`;
+    });
+    selectSymbol(activeSymbol);
+  }
+
+  async function pollLiveTicker() {
+    if (!currentUser) return;
+    try {
+      const res = await fetch('/api/live');
+      const live = await res.json();
+      if (!live.length) return;
+      const ticker = document.getElementById('ticker-bar');
+      ticker.innerHTML = live.map(item => {
+        const cls = item.change_pct >= 0 ? 'up' : 'down';
+        const sign = item.change_pct >= 0 ? '+' : '';
+        return `<div class="ticker-item" onclick="selectSymbol('${item.indicator_id}')">
+          <b>${item.indicator_id}</b> <span>${fmtINR(item.price)}</span>
+          <span class="${cls}">${sign}${item.change_pct}%</span>
+          <span style="font-size:0.65rem;color:var(--muted);">(${item.source})</span>
+        </div>`;
+      }).join('');
+    } catch (e) {}
+  }
+  setInterval(pollLiveTicker, 60000);
+
+  async function selectSymbol(sym) {
+    activeSymbol = sym;
+    const item = summaryData.find(x => x.indicator_id === sym) || summaryData[0];
+    if (!item) return;
+
+    document.getElementById('active-title').textContent = `${item.indicator_id} · ${item.name}`;
+    document.getElementById('active-price').textContent = `${fmtINR(item.latest)} (${item.unit})`;
+    const cls = item.month_change_pct >= 0 ? 'up' : 'down';
+    const sign = item.month_change_pct >= 0 ? '+' : '';
+    document.getElementById('active-change').innerHTML = `<span class="${cls}">${sign}${item.month_change_pct}% (30d)</span>`;
+    document.getElementById('source-note').textContent = `${item.source_name} — ${item.reliability_note}`;
+
+    document.getElementById('td-symbol-select').value = item.indicator_id;
+    document.getElementById('td-stat-sym').textContent = item.indicator_id;
+    document.getElementById('td-stat-price').textContent = fmtINR(item.latest);
+    document.getElementById('td-alert-sym').textContent = item.indicator_id;
+    document.getElementById('order-price').value = item.latest;
+    document.getElementById('alert-price').value = Math.round(item.latest * 1.02);
+    updateOrderPreview();
+
+    const res = await fetch(`/api/market/series/${encodeURIComponent(item.indicator_id)}?days=${activeDays}`);
+    const data = await res.json();
+    renderChart(data.history, data.forecast);
+  }
+
+  function setQty(q) {
+    document.getElementById('order-qty').value = q;
+    updateOrderPreview();
+  }
+
+  function updateOrderPreview() {
+    const qty = parseFloat(document.getElementById('order-qty').value) || 0;
+    const price = parseFloat(document.getElementById('order-price').value) || 0;
+    document.getElementById('td-est-total').textContent = fmtINR(qty * price);
+
+    const h = holdingsData.find(x => x.indicator_id === activeSymbol);
+    document.getElementById('td-held-qty').textContent = h ? `${h.qty} units` : '0 units';
+  }
+
+  function changeTF(days, btn) {
+    activeDays = days;
+    document.querySelectorAll('.tf-bar .tf-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectSymbol(activeSymbol);
+  }
+
+  function renderChart(history, forecast) {
+    const labels = [
+      ...history.map(h => fmtIST(h.timestamp_utc, true)),
+      ...forecast.map(f => fmtIST(f.forecast_date_utc, true))
+    ];
+    const histVals = [...history.map(h => h.cleaned_value), ...Array(forecast.length).fill(null)];
+    const fcVals = [...Array(history.length - 1).fill(null), history[history.length - 1]?.cleaned_value, ...forecast.map(f => f.predicted_value)];
+
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(document.getElementById('mainChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Cleaned Price (₹)', data: histVals, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 },
+          { label: '95% Upper (₹)', data: [...Array(history.length).fill(null), ...forecast.map(f => f.upper_bound)], borderColor: 'rgba(245,158,11,0.3)', borderWidth: 1, pointRadius: 0, fill: false, tension: 0.2 },
+          { label: '95% Lower (₹)', data: [...Array(history.length).fill(null), ...forecast.map(f => f.lower_bound)], borderColor: 'rgba(245,158,11,0.3)', backgroundColor: 'rgba(245,158,11,0.15)', borderWidth: 1, pointRadius: 0, fill: '-1', tension: 0.2 },
+          { label: '14d Forecast (₹)', data: fcVals, borderColor: '#f59e0b', borderDash: [5, 5], borderWidth: 2, pointRadius: 0, tension: 0.2 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#8b949e' } } },
+        scales: {
+          x: { ticks: { color: '#8b949e', maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+          y: { ticks: { color: '#8b949e', callback: (v) => '₹' + Number(v).toLocaleString('en-IN') }, grid: { color: 'rgba(255,255,255,0.04)' } }
+        }
+      }
+    });
+  }
+
+  async function loadBriefAndOutliers() {
+    const [bRes, oRes] = await Promise.all([
+      fetch('/api/brief/latest'),
+      fetch('/api/outliers')
+    ]);
+    const brief = await bRes.json();
+    const outliers = await oRes.json();
+    latestBriefFilename = brief.filename || 'executive_brief.md';
+    latestBriefContent = brief.content || '';
+    document.getElementById('brief-box').textContent = latestBriefContent || 'No brief available.';
+    document.getElementById('outliers-tbody').innerHTML = outliers.map(o =>
+      `<tr><td><b>${o.indicator_id}</b></td><td>${fmtIST(o.timestamp_utc, true)}</td><td>${fmtINR(o.raw_value)}</td><td>${fmtINR(o.cleaned_value)}</td></tr>`
+    ).join('') || '<tr><td colspan="4" style="color:var(--muted);">No outliers detected.</td></tr>';
+  }
+
+  function setSide(side) {
+    orderSide = side;
+    const btnBuy = document.getElementById('side-buy');
+    const btnSell = document.getElementById('side-sell');
+    const mainBtn = document.getElementById('order-btn');
+    if (side === 'BUY') {
+      btnBuy.style.cssText = 'background:var(--green);color:#042118;border-color:var(--green);';
+      btnSell.style.cssText = '';
+      mainBtn.className = 'btn btn-buy'; mainBtn.textContent = 'PLACE BUY ORDER';
+    } else {
+      btnSell.style.cssText = 'background:var(--red);color:#fff;border-color:var(--red);';
+      btnBuy.style.cssText = '';
+      mainBtn.className = 'btn btn-sell'; mainBtn.textContent = 'PLACE SELL ORDER';
+    }
+  }
+
+  async function submitOrder() {
+    const quantity = parseFloat(document.getElementById('order-qty').value);
+    const price = parseFloat(document.getElementById('order-price').value);
+    const btn = document.getElementById('order-btn');
+    const fb = document.getElementById('order-feedback');
+
+    if (!quantity || quantity <= 0 || !price || price <= 0) {
+      fb.className = 'order-feedback-box error';
+      fb.innerHTML = '⚠️ Enter a valid quantity greater than 0.';
+      showToast('error', '⚠️ Invalid Order', 'Quantity must be greater than 0.');
+      return;
+    }
+
+    const originalText = orderSide === 'BUY' ? 'PLACE BUY ORDER' : 'PLACE SELL ORDER';
+    btn.disabled = true;
+    btn.textContent = '⏳ Placing Order...';
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ username: currentUser.username, indicator_id: activeSymbol, side: orderSide, quantity, price })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        fb.className = 'order-feedback-box error';
+        fb.innerHTML = `❌ ${data.detail || 'Order failed.'}`;
+        showToast('error', '❌ Order Failed', data.detail || 'Could not place order.');
+      } else {
+        const total = fmtINR(quantity * price);
+        const actionWord = orderSide === 'BUY' ? 'Purchased' : 'Sold';
+        const icon = orderSide === 'BUY' ? '✅' : '🔴';
+        const cls = orderSide === 'BUY' ? 'buy' : 'sell';
+
+        fb.className = `order-feedback-box ${cls}`;
+        fb.innerHTML = `<b>${icon} ${actionWord} Successfully!</b><br/>${quantity} × <b>${activeSymbol}</b> @ ${fmtINR(price)}<br/>Total Value: <b>${total}</b>`;
+
+        showToast(
+          cls,
+          `${icon} ${actionWord}: ${quantity} ${activeSymbol}`,
+          `Executed @ <b>${fmtINR(price)}</b> · Total: <b>${total}</b><br/>Saved to your Orders & Profile history (IST).`
+        );
+
+        btn.textContent = orderSide === 'BUY' ? '✓ BUY ORDER PLACED!' : '✓ SELL ORDER PLACED!';
+        setTimeout(() => { btn.textContent = originalText; }, 1800);
+
+        await Promise.all([loadOrdersAndAlerts(), loadProfile()]);
+      }
+    } catch (err) {
+      fb.className = 'order-feedback-box error';
+      fb.innerHTML = '❌ Network error while placing order.';
+      showToast('error', '❌ Network Error', 'Could not reach the server. Please try again.');
+      btn.textContent = originalText;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function submitAlert() {
+    const target_price = parseFloat(document.getElementById('alert-price').value);
+    const condition = document.getElementById('alert-cond').value;
+    const res = await fetch('/api/alerts', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username: currentUser.username, indicator_id: activeSymbol, target_price, condition })
+    });
+    const data = await res.json();
+    document.getElementById('alert-msg').innerHTML = `<span class="up">${data.message}</span>`;
+    showToast('buy', `🔔 Alert Saved: ${activeSymbol}`, `You will be alerted when ${activeSymbol} is <b>${condition} ${fmtINR(target_price)}</b>.`);
+    await Promise.all([loadOrdersAndAlerts(), loadProfile()]);
+  }
+
+  async function loadCorrelations(window) {
+    const res = await fetch(`/api/correlations?window=${window}`);
+    allCorrelations = (await res.json()).filter(r => r.lag_days === 0);
+    filterCorrelations();
+  }
+
+  function filterCorrelations() {
+    const q = (document.getElementById('corr-search')?.value || '').trim().toUpperCase();
+    const rows = allCorrelations.filter(r =>
+      !q ||
+      r.indicator_a.toUpperCase().includes(q) ||
+      r.indicator_b.toUpperCase().includes(q)
+    );
+    document.getElementById('corr-tbody').innerHTML = rows.map(r => {
+      const cls = r.pearson_corr >= 0 ? 'up' : 'down';
+      const sig = Math.abs(r.pearson_corr) >= 0.7 ? 'Strong' : (Math.abs(r.pearson_corr) >= 0.4 ? 'Moderate' : 'Weak');
+      return `<tr><td><b>${r.indicator_a}</b> vs <b>${r.indicator_b}</b></td><td class="${cls}"><b>${r.pearson_corr.toFixed(4)}</b></td><td>${sig}</td></tr>`;
+    }).join('') || `<tr><td colspan="3" style="color:var(--muted);">No matching correlation pairs found.</td></tr>`;
+  }
+
+  function renderHoldingsRows(holdings, tbodyId) {
+    document.getElementById(tbodyId).innerHTML = (holdings || []).map(h => {
+      const cls = h.pnl >= 0 ? 'up' : 'down';
+      const sign = h.pnl >= 0 ? '+' : '';
+      return `<tr>
+        <td><b>${h.indicator_id}</b></td>
+        <td>${h.qty}</td>
+        <td>${fmtINR(h.avg_buy)}</td>
+        <td>${fmtINR(h.ltp)}</td>
+        <td><b>${fmtINR(h.current_value)}</b></td>
+        <td class="${cls}"><b>${sign}${fmtINR(h.pnl)} (${sign}${h.pnl_pct}%)</b></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" style="color:var(--muted);">No open holdings yet. Place a BUY paper trade to track value & P&L.</td></tr>';
+  }
+
+  async function loadPortfolio() {
+    if (!currentUser) return;
+    const res = await fetch(`/api/portfolio/${encodeURIComponent(currentUser.username)}`);
+    const data = await res.json();
+    holdingsData = data.holdings || [];
+    const s = data.summary;
+    const pnlCls = s.total_pnl >= 0 ? 'up' : 'down';
+    const pnlSign = s.total_pnl >= 0 ? '+' : '';
+
+    document.getElementById('pf-invested').textContent = fmtINR(s.total_invested);
+    document.getElementById('pf-current').textContent = fmtINR(s.total_current);
+    document.getElementById('pf-pnl').innerHTML = `<span class="${pnlCls}">${pnlSign}${fmtINR(s.total_pnl)}</span>`;
+
+    document.getElementById('td-stat-pf').textContent = fmtINR(s.total_current);
+    document.getElementById('td-stat-pnl').innerHTML = `<span class="${pnlCls}">${pnlSign}${fmtINR(s.total_pnl)}</span>`;
+
+    renderHoldingsRows(holdingsData, 'portfolio-tbody');
+    renderHoldingsRows(holdingsData, 'td-holdings-tbody');
+    updateOrderPreview();
+  }
+
+  async function loadOrdersAndAlerts() {
+    if (!currentUser) return;
+    await loadPortfolio();
+    const [oRes, aRes] = await Promise.all([
+      fetch(`/api/orders/${encodeURIComponent(currentUser.username)}`),
+      fetch(`/api/alerts/${encodeURIComponent(currentUser.username)}`)
+    ]);
+    const orders = await oRes.json();
+    latestOrdersList = orders || [];
+    const alerts = await aRes.json();
+
+    const orderRowsHtml = latestOrdersList.map(o => {
+      const total = Number(o.quantity) * Number(o.price);
+      return `<tr><td>${fmtIST(o.created_at_utc)}</td><td><b>${o.indicator_id}</b></td>
+      <td><span class="pill ${o.side === 'BUY' ? 'pill-buy' : 'pill-sell'}">${o.side}</span></td>
+      <td>${o.quantity}</td><td>${fmtINR(o.price)}</td><td><b>${fmtINR(total)}</b></td></tr>`;
+    }).join('') || '<tr><td colspan="6" style="color:var(--muted);">No paper trades yet.</td></tr>';
+
+    document.getElementById('orders-tbody').innerHTML = orderRowsHtml;
+    document.getElementById('td-orders-tbody').innerHTML = latestOrdersList.slice(0, 10).map(o => {
+      const total = Number(o.quantity) * Number(o.price);
+      return `<tr><td>${fmtIST(o.created_at_utc)}</td><td><b>${o.indicator_id}</b></td>
+      <td><span class="pill ${o.side === 'BUY' ? 'pill-buy' : 'pill-sell'}">${o.side}</span></td>
+      <td>${o.quantity}</td><td>${fmtINR(o.price)}</td><td><b>${fmtINR(total)}</b></td></tr>`;
+    }).join('') || '<tr><td colspan="6" style="color:var(--muted);">No paper trades yet.</td></tr>';
+
+    document.getElementById('alerts-tbody').innerHTML = alerts.map(a =>
+      `<tr><td><b>${a.indicator_id}</b></td><td>${a.condition}</td><td>${fmtINR(a.target_price)}</td><td>${fmtIST(a.created_at_utc, true)}</td></tr>`
+    ).join('') || '<tr><td colspan="4" style="color:var(--muted);">No alerts set.</td></tr>';
+  }
+
+  async function loadProfile() {
+    if (!currentUser) return;
+    const res = await fetch(`/api/profile/${encodeURIComponent(currentUser.username)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const u = data.user;
+    const s = data.stats;
+
+    currentUser.avatar_data = u.avatar_data || null;
+    applyAvatarUI(currentUser.avatar_data, u.full_name);
+
+    const pnlCls = s.holding_pnl >= 0 ? 'up' : 'down';
+    const pnlSign = s.holding_pnl >= 0 ? '+' : '';
+
+    document.getElementById('prof-name').textContent = u.full_name;
+    document.getElementById('prof-meta').textContent = `@${u.username} · Member since ${fmtIST(u.created_at_utc, true)}`;
+    document.getElementById('prof-role').textContent = u.role.toUpperCase();
+    document.getElementById('prof-holding-val').textContent = fmtINR(s.holding_value || 0);
+    document.getElementById('prof-holding-pnl').innerHTML = `P&L: <span class="${pnlCls}">${pnlSign}${fmtINR(s.holding_pnl || 0)}</span>`;
+    document.getElementById('prof-buy-val').textContent = fmtINR(s.buy_value);
+    document.getElementById('prof-buy-cnt').textContent = `${s.buy_count} BUY orders`;
+    document.getElementById('prof-sell-val').textContent = fmtINR(s.sell_value);
+    document.getElementById('prof-sell-cnt').textContent = `${s.sell_count} SELL orders`;
+    document.getElementById('prof-total-orders').textContent = s.total_orders;
+    document.getElementById('prof-alerts').textContent = `${s.alert_count} alerts`;
+
+    renderHoldingsRows(data.holdings, 'prof-holdings-tbody');
+
+    profileOrders = data.orders || [];
+    filterProfileOrders();
+
+    document.getElementById('prof-activity-tbody').innerHTML = (data.activity || []).map(a =>
+      `<tr><td>${fmtIST(a.timestamp_utc)}</td><td><b>${a.action}</b></td><td>${a.details || ''}</td></tr>`
+    ).join('') || '<tr><td colspan="3" style="color:var(--muted);">No recent activity logged.</td></tr>';
+  }
+
+  function getFilteredProfileOrders() {
+    const q = (document.getElementById('prof-search')?.value || '').trim().toUpperCase();
+    const side = document.getElementById('prof-side-filter')?.value || 'ALL';
+    return profileOrders.filter(o =>
+      (side === 'ALL' || o.side === side) &&
+      (!q || o.indicator_id.toUpperCase().includes(q))
+    );
+  }
+
+  function filterProfileOrders() {
+    const rows = getFilteredProfileOrders();
+    document.getElementById('prof-orders-tbody').innerHTML = rows.map(o => {
+      const total = Number(o.quantity) * Number(o.price);
+      return `<tr>
+        <td>${fmtIST(o.created_at_utc)}</td>
+        <td><b>${o.indicator_id}</b></td>
+        <td><span class="pill ${o.side === 'BUY' ? 'pill-buy' : 'pill-sell'}">${o.side}</span></td>
+        <td>${o.quantity}</td>
+        <td>${fmtINR(o.price)}</td>
+        <td><b>${fmtINR(total)}</b></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" style="color:var(--muted);">No matching purchase or sell records found.</td></tr>';
+  }
+
+  async function loadAudit() {
+    const res = await fetch('/api/admin/audit');
+    const rows = await res.json();
+    document.getElementById('audit-tbody').innerHTML = rows.map(r =>
+      `<tr><td>${fmtIST(r.timestamp_utc)}</td><td><b>${r.username}</b></td><td>${r.action}</td><td>${r.details}</td></tr>`
+    ).join('');
+  }
+
+  async function refreshPipeline() {
+    const status = document.getElementById('refresh-status');
+    status.textContent = 'Running ingest → clean → analyze → forecast...';
+    const res = await fetch('/api/admin/refresh', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username: currentUser.username })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      status.innerHTML = `<span class="up">✅ Pipeline refreshed!</span>`;
+      showToast('buy', '✅ Pipeline Refreshed', 'Market data, correlations, and forecasts are up to date.');
+      await loadMarket();
+      await loadBriefAndOutliers();
+      await loadAudit();
+    } else {
+      status.innerHTML = `<span class="down">❌ Failed at ${data.step}</span>`;
+      showToast('error', '❌ Pipeline Failed', `Error occurred at step: ${data.step}`);
+    }
+  }
+</script>
+</body>
+</html>
